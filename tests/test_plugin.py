@@ -13,7 +13,7 @@ from mkdocs_likec4.plugin import LikeC4Plugin
 def plugin():
     """Create a fresh plugin instance with default config."""
     p = LikeC4Plugin()
-    p.config = {"use_dot": False, "color_scheme": "auto"}
+    p.config = {"use_dot": False, "color_scheme": "auto", "viewer": False}
     return p
 
 
@@ -414,6 +414,41 @@ class TestOnPostBuild:
 
         mock_generate.assert_called_once()
         assert mock_generate.call_args.kwargs["use_dot"] is True
+
+
+class TestViewer:
+    """Tests for the viewer plugin config."""
+
+    @patch("mkdocs_likec4.plugin.WebComponentGenerator.generate_viewer")
+    def test_no_viewer_by_default(self, mock_viewer, plugin, tmp_path):
+        """Test that no viewer is built unless enabled."""
+        plugin.docs_dir = tmp_path / "docs"
+        plugin.project_map = {"proj": "proj"}
+
+        plugin.on_post_build({"site_dir": str(tmp_path / "site")})
+
+        mock_viewer.assert_not_called()
+
+    @patch("mkdocs_likec4.plugin.WebComponentGenerator.generate")
+    @patch("mkdocs_likec4.plugin.WebComponentGenerator.generate_viewer")
+    def test_builds_viewer_for_every_discovered_project(
+        self, mock_viewer, mock_generate, plugin, tmp_path
+    ):
+        """Test that a viewer is built for every project, used on a page or not."""
+        plugin.docs_dir = tmp_path / "docs"
+        plugin.project_map = {"proj1": "a/proj1", "proj2": "proj2"}
+        plugin.page_projects = {"page.md": {"proj1"}}
+        plugin.config["viewer"] = True
+        plugin.config["use_dot"] = True
+        site_dir = tmp_path / "site"
+
+        plugin.on_post_build({"site_dir": str(site_dir)})
+
+        assert mock_generate.call_count == 1
+        assert mock_viewer.call_count == 2
+        first = mock_viewer.call_args_list[0]
+        assert first.args == ("proj1", "a/proj1", str(plugin.docs_dir), site_dir)
+        assert first.kwargs["use_dot"] is True
 
 
 class TestColorScheme:

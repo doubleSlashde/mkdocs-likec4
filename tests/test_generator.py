@@ -1,6 +1,7 @@
 """Tests for the LikeC4 generator module."""
 
 import subprocess
+from pathlib import Path
 from unittest.mock import patch
 
 from mkdocs_likec4.generator import WebComponentGenerator
@@ -190,3 +191,92 @@ class TestGenerate:
 
         call_args = mock_run.call_args[0][0]
         assert "--no-use-dot" not in call_args
+
+
+class TestGetViewerPath:
+    """Tests for the get_viewer_path method."""
+
+    def test_default_project_path(self):
+        """Test viewer path for default (None) project."""
+        path = WebComponentGenerator.get_viewer_path(None)
+        assert path == "assets/mkdocs_likec4/viewer/index.html"
+
+    def test_named_project_path_lowercased(self):
+        """Test viewer path for a named project."""
+        path = WebComponentGenerator.get_viewer_path("My-Project")
+        assert path == "assets/mkdocs_likec4/viewer_my-project/index.html"
+
+
+class TestGenerateViewer:
+    """Tests for the generate_viewer method."""
+
+    @patch("mkdocs_likec4.generator.subprocess.run")
+    @patch("mkdocs_likec4.generator.shutil.which")
+    def test_builds_named_project(self, mock_which, mock_run, tmp_path):
+        """Test the likec4 build command for a named project."""
+        site_dir = tmp_path / "site"
+
+        WebComponentGenerator.generate_viewer(
+            project_name="myproject",
+            project_dir="arch/c4",
+            build_dir="/docs",
+            site_dir=site_dir,
+        )
+
+        mock_run.assert_called_once()
+        call_args = mock_run.call_args[0][0]
+        assert call_args[:3] == [mock_which.return_value, "likec4", "build"]
+        assert call_args[call_args.index("--base") + 1] == "./"
+        assert "--use-hash-history" in call_args
+        assert "--no-build-webcomponent" in call_args
+        assert "--no-use-dot" in call_args
+        out = call_args[call_args.index("-o") + 1]
+        assert out == str(site_dir / "assets/mkdocs_likec4/viewer_myproject")
+        assert call_args[-1] == str(Path("/docs") / "arch/c4")
+        assert mock_run.call_args[1].get("check") is True
+
+    @patch("mkdocs_likec4.generator.subprocess.run")
+    @patch("mkdocs_likec4.generator.shutil.which")
+    def test_builds_default_project_with_dot(self, mock_which, mock_run, tmp_path):
+        """Test the default project and use_dot."""
+        site_dir = tmp_path / "site"
+
+        WebComponentGenerator.generate_viewer(
+            project_name=None,
+            project_dir=".",
+            build_dir="/docs",
+            site_dir=site_dir,
+            use_dot=True,
+        )
+
+        call_args = mock_run.call_args[0][0]
+        assert "--no-use-dot" not in call_args
+        out = call_args[call_args.index("-o") + 1]
+        assert out == str(site_dir / "assets/mkdocs_likec4/viewer")
+        assert call_args[-1] == "/docs"
+
+    @patch("mkdocs_likec4.generator.subprocess.run")
+    @patch("mkdocs_likec4.generator.shutil.which", return_value=None)
+    def test_skips_without_npx(self, mock_which, mock_run, tmp_path):
+        """Test that nothing runs when npx is missing."""
+        WebComponentGenerator.generate_viewer(None, ".", "/docs", tmp_path)
+
+        mock_run.assert_not_called()
+
+    @patch("mkdocs_likec4.generator.subprocess.run")
+    def test_rejects_invalid_project_name(self, mock_run, tmp_path):
+        """Test that an invalid project name is not built."""
+        WebComponentGenerator.generate_viewer("../evil", None, "/docs", tmp_path)
+
+        mock_run.assert_not_called()
+
+    @patch(
+        "mkdocs_likec4.generator.subprocess.run",
+        side_effect=subprocess.CalledProcessError(1, "likec4"),
+    )
+    @patch("mkdocs_likec4.generator.shutil.which")
+    def test_logs_failure(self, mock_which, mock_run, tmp_path, caplog):
+        """Test that a failed build is logged, not raised."""
+        WebComponentGenerator.generate_viewer("proj", "proj", "/docs", tmp_path)
+
+        assert "Failed to build viewer" in caplog.text

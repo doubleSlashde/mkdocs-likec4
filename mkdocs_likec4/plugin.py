@@ -25,6 +25,7 @@ class LikeC4Plugin(BasePlugin):
             "color_scheme",
             config_options.Choice(["auto", "light", "dark"], default="auto"),
         ),
+        ("viewer", config_options.Type(bool, default=False)),
     )
 
     def __init__(self):
@@ -148,6 +149,16 @@ class LikeC4Plugin(BasePlugin):
                 log.warning(
                     "mkdocs-likec4: Skipping generation for undiscovered project: %s",
                     project,
+                )
+
+        if self.config["viewer"]:
+            for project, project_dir in self.project_map.items():
+                WebComponentGenerator.generate_viewer(
+                    project,
+                    project_dir,
+                    str(self.docs_dir),
+                    site_dir,
+                    use_dot=self.config["use_dot"],
                 )
 
         if self.pages_with_auto_views:

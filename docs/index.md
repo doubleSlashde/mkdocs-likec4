@@ -59,6 +59,31 @@ plugins:
 
 Individual diagrams can override the global setting (see [color-scheme](#view-options) below).
 
+### viewer
+
+Also publishes the full LikeC4 viewer (the static site of `likec4 build`) of every discovered
+project: a list of all views, navigation between them, search, element details, zoom and pan.
+Disabled by default.
+
+```yaml
+plugins:
+  - search
+  - likec4:
+      viewer: true
+```
+
+The viewer is written to `assets/mkdocs_likec4/viewer/` for the root project and to
+`assets/mkdocs_likec4/viewer_<project>/` for a named project. It is built with a relative base and
+hash history, so it works under any sub-path of the site. Link to it or embed it in a page, for
+example from a page at the root of the site:
+
+```html
+<iframe src="assets/mkdocs_likec4/viewer_my-project/index.html" width="100%" height="600"></iframe>
+```
+
+Tested with `likec4` 1.61.1, the version in `package.json`. Older versions may still build the web
+component bundle into the viewer folder.
+
 ## Usage
 
 Use the `likec4-view` code block and specify the view-id in the body to embed a LikeC4 diagram:
