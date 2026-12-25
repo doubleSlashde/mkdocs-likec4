@@ -2,6 +2,6 @@
   "name": "mkdocs-likec4-build",
   "private": true,
   "dependencies": {
-    "likec4": "1.61.1"
+    "likec4": "1.62.0"
   }
 }
